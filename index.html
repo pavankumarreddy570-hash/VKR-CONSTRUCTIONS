@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10243a"><title>VKR CONSTRUCTIONS</title>
+<style>
+:root{--navy:#10243a;--blue:#1e5b91;--gold:#f2b544;--bg:#f2f5f8;--ink:#182638}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,Arial;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:white;padding:18px 16px;position:sticky;top:0;z-index:2}
+header h1{font-size:19px;margin:0}header small{color:#c7d7e6}
+main{max-width:900px;margin:auto;padding:16px}.panel{background:white;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 12px #10243a12}
+h2{font-size:18px;margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{border:0;border-radius:12px;background:#eaf1f7;padding:16px;text-align:left;color:var(--navy);font-weight:700;min-height:78px}
+.tile span{display:block;font-size:12px;font-weight:400;color:#526579;margin-top:5px}
+label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5df;border-radius:9px;font:inherit;background:white}
+button{border:0;border-radius:9px;padding:11px 14px;background:var(--blue);color:white;font-weight:700;font:inherit;cursor:pointer}
+button.secondary{background:#e8edf2;color:var(--navy)}button.danger{background:#a33b3b}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.hidden{display:none!important}.muted{color:#657588;font-size:13px}.item{padding:10px 0;border-bottom:1px solid #e8edf2}
+.stat{font-size:24px;font-weight:800;color:var(--blue)}.topline{display:flex;justify-content:space-between;gap:10px;align-items:center}
+@media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></head>
+<body>
+<header><div class="topline"><div><h1>VKR CONSTRUCTIONS</h1><small>Construction Management</small></div><button id="logout" class="secondary hidden" onclick="logout()">Logout</button></div></header>
+<main>
+<section id="login" class="panel">
+<h2>Sign in</h2><p class="muted">Select your role and enter your name. This starter version stores records on this device.</p>
+<label>User name</label><input id="userName" placeholder="Enter your name">
+<label>Role</label><select id="userRole"><option>Owner</option><option>Supervisor</option><option>Driver</option><option>Labour</option></select>
+<button style="width:100%;margin-top:14px" onclick="login()">Continue</button>
+</section>
+<section id="app" class="hidden">
+<div class="panel topline"><div><div class="muted">Welcome</div><strong id="welcome"></strong></div><div><div class="muted">Saved entries</div><div class="stat" id="total">0</div></div></div>
+<div class="panel"><h2>Modules</h2><div class="grid">
+<button class="tile" onclick="showForm('Vehicle Log')">🚚 Vehicle Log<span>Trips and vehicle details</span></button>
+<button class="tile" onclick="showForm('Driver Attendance')">👷 Driver Attendance<span>Daily attendance</span></button>
+<button class="tile" onclick="showForm('Supervisor Entry')">📝 Supervisor Entry<span>Site updates</span></button>
+<button class="tile" onclick="showForm('Labour Entry')">👥 Labour Entry<span>Labour count and work</span></button>
+<button class="tile" onclick="showForm('Diesel Stock')">⛽ Diesel Stock<span>Vehicle-wise issue</span></button>
+<button class="tile" onclick="showForm('Unloading Chainage')">📍 Unloading Chainage<span>Distance in KM</span></button>
+<button class="tile" onclick="showForm('DPR')">📄 Daily Progress Report<span>Create and share DPR</span></button>
+</div></div>
+<div id="entryForm" class="panel hidden"><h2 id="formTitle">New Entry</h2><form id="dataForm" onsubmit="saveEntry(event)">
+<div id="fields"></div><div class="row" style="margin-top:14px"><button type="submit">Save Entry</button><button type="button" class="secondary" onclick="hideForm()">Cancel</button></div></form></div>
+<div class="panel"><div class="topline"><h2>Recent Entries</h2><button class="secondary" onclick="exportData()">Export CSV</button></div><div id="entries" class="muted">No entries yet.</div></div>
+</section>
+</main>
+<script>
+const KEY='vkr_entries_v1', USER='vkr_user_v1'; let currentModule='';
+const fields={
+'Vehicle Log':['Date','Vehicle Number','Driver Name','From','To','Work Details','Remarks'],
+'Driver Attendance':['Date','Driver Name','Attendance (Present/Absent)','Remarks'],
+'Supervisor Entry':['Date','Supervisor Name','Site / Project','Work Details','Remarks'],
+'Labour Entry':['Date','Supervisor Name','Number of Labour','Work Details','Remarks'],
+'Diesel Stock':['Date','Vehicle Number','Diesel Quantity (Litres)','Odometer / KM','Issued By','Remarks'],
+'Unloading Chainage':['Date','Vehicle Number','Unloading Location','Chainage (KM)','Remarks'],
+'DPR':['Date','Project / Site','Work Completed','Quantity','Unit','Manpower','Vehicles Used','Issues / Remarks','Next Day Plan']
+};
+function records(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}}
+function login(){let n=document.getElementById('userName').value.trim();if(!n){alert('Enter your name');return}let u={name:n,role:document.getElementById('userRole').value};localStorage.setItem(USER,JSON.stringify(u));start()}
+function start(){let u=JSON.parse(localStorage.getItem(USER)||'null');if(!u)return;document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('logout').classList.remove('hidden');document.getElementById('welcome').textContent=u.name+' · '+u.role;render()}
+function logout(){localStorage.removeItem(USER);location.reload()}
+function showForm(module){currentModule=module;document.getElementById('formTitle').textContent=module;let box=document.getElementById('fields');box.innerHTML='';fields[module].forEach((f,i)=>{let id='f'+i, type=f==='Date'?'date':'text';let wrap=document.createElement('div');let label=document.createElement('label');label.textContent=f;let input=document.createElement('input');input.id=id;input.name=f;input.type=type;if(type==='date')input.value=new Date().toISOString().slice(0,10);input.required=['Date','Vehicle Number','Driver Name','Chainage (KM)','Project / Site'].includes(f);wrap.append(label,input);box.append(wrap)});document.getElementById('entryForm').classList.remove('hidden');document.getElementById('entryForm').scrollIntoView({behavior:'smooth'})}
+function hideForm(){document.getElementById('entryForm').classList.add('hidden')}
+function saveEntry(e){e.preventDefault();let u=JSON.parse(localStorage.getItem(USER)||'{}'),data={module:currentModule,createdBy:u.name,role:u.role,createdAt:new Date().toISOString()};fields[currentModule].forEach((f,i)=>data[f]=document.getElementById('f'+i).value);let all=records();all.unshift(data);localStorage.setItem(KEY,JSON.stringify(all));e.target.reset();hideForm();render();alert('Entry saved on this device')}
+function render(){let all=records();document.getElementById('total').textContent=all.length;let el=document.getElementById('entries');if(!all.length){el.textContent='No entries yet.';return}el.innerHTML=all.slice(0,30).map(x=>'<div class="item"><strong>'+esc(x.module)+'</strong> · '+esc(x.Date||'')+'<div class="muted">'+esc(Object.entries(x).filter(([k])=>!['module','createdBy','role','createdAt','Date'].includes(k)).map(([k,v])=>k+': '+v).join(' · '))+'</div><div class="muted">By '+esc(x.createdBy)+' ('+esc(x.role)+')</div></div>').join('')}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function exportData(){let all=records();if(!all.length){alert('No entries to export');return}let keys=[...new Set(all.flatMap(x=>Object.keys(x)))],csv=[keys.join(','),...all.map(x=>keys.map(k=>'"'+String(x[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='VKR_Constructions_Entries.csv';a.click();URL.revokeObjectURL(a.href)}
+if(localStorage.getItem(USER))start();
+</script></body></html>
