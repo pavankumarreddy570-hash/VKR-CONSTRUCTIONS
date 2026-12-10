@@ -1,234 +1,36 @@
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VKR CONSTRUCTIONS</title>
-<style>
-:root{--navy:#10243a;--blue:#1e5b91;--bg:#f2f5f8}
-*{box-sizing:border-box}
-body{margin:0;font:15px Arial;background:var(--bg);color:#182638}
-header{background:var(--navy);color:white;padding:18px}
-main{max-width:900px;margin:auto;padding:15px}
-.panel{background:white;border-radius:12px;padding:15px;margin:12px 0}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-button{padding:12px;border:0;border-radius:8px;background:var(--blue);color:white;font-size:15px}
-.tile{min-height:75px;font-weight:bold}
-label{display:block;margin:12px 0 5px;font-weight:bold}
-input,select,textarea{width:100%;padding:11px;border:1px solid #ccc;border-radius:8px}
-.hidden{display:none}
-.row{display:flex;gap:10px;align-items:center}
-.row>*{flex:1}
-.stat{font-size:25px;font-weight:bold;color:var(--blue)}
-.item{padding:9px;border-bottom:1px solid #ddd}
-.muted{color:#667;font-size:13px}
-@media(min-width:650px){.grid{grid-template-columns:repeat(3,1fr)}}
-</style>
-</head>
-<body>
-<header>
-<h2>VKR CONSTRUCTIONS</h2>
-Construction Management
-</header>
-<main>
+name: VKR CONSTRUCTIONS APK Build
 
-<section id="login" class="panel">
-<h3>Sign In</h3>
-<label>Name</label>
-<input id="user" placeholder="Enter your name">
-<label>Role</label>
-<select id="role">
-<option>Owner</option>
-<option>Supervisor</option>
-<option>Driver</option>
-<option>Labour</option>
-</select>
-<button onclick="login()">Continue</button>
-</section>
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
 
-<section id="app" class="hidden">
-<div class="panel">
-Welcome: <b id="welcome"></b>
-<p>Total Entries: <span class="stat" id="total">0</span></p>
-</div>
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-<div class="panel">
-<h3>Shift Summary</h3>
-<div class="grid">
-<div>☀️ Day Trips <div class="stat" id="dayTrips">0</div></div>
-<div>🌙 Night Trips <div class="stat" id="nightTrips">0</div></div>
-<div>Total Trips <div class="stat" id="allTrips">0</div></div>
-<div>Day Staff <div class="stat" id="dayStaff">0</div></div>
-<div>Night Staff <div class="stat" id="nightStaff">0</div></div>
-<div>Total Staff <div class="stat" id="allStaff">0</div></div>
-</div>
-</div>
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-<div class="panel">
-<h3>Modules</h3>
-<div class="grid">
-<button class="tile" onclick="openForm('Vehicle Log')">🚚 Vehicle Log</button>
-<button class="tile" onclick="openForm('Staff Attendance')">👷 Staff Attendance</button>
-<button class="tile" onclick="openForm('Diesel Stock In')">⛽ Diesel Stock In</button>
-<button class="tile" onclick="openForm('Diesel Issue')">🚛 Vehicle Diesel Issue</button>
-<button class="tile" onclick="openForm('Unloading Chainage')">📍 Unloading Chainage</button>
-<button class="tile" onclick="openForm('Machine Log')">🚜 Machine Log</button>
-<button class="tile" onclick="openForm('DPR')">📄 DPR</button>
-<button class="tile" onclick="openForm('Expense')">🧾 Expenses</button>
-<button class="tile" onclick="showReports()">📊 Reports</button>
-</div>
-</div>
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-<div class="panel hidden" id="entry">
-<h3 id="formTitle"></h3>
-<form id="form" onsubmit="save(event)">
-<div id="fields"></div>
-<button type="submit">Save Entry</button>
-<button type="button" onclick="closeForm()">Cancel</button>
-</form>
-</div>
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-<div class="panel hidden" id="reports">
-<h3>Reports</h3>
-<div id="reportContent"></div>
-<button onclick="closeReports()">Close</button>
-</div>
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
-<div class="panel">
-<h3>Recent Entries</h3>
-<div id="entries"></div>
-<button onclick="exportCSV()">Export CSV</button>
-</div>
-</section>
-</main>
-
-<script>
-const KEY="vkr_shift_entries";
-let current="";
-
-function getData(){
- return JSON.parse(localStorage.getItem(KEY)||"[]");
-}
-function login(){
- let name=document.getElementById("user").value.trim();
- if(!name)return alert("Enter name");
- localStorage.setItem("vkr_user",JSON.stringify({
- name,role:document.getElementById("role").value
- }));
- start();
-}
-function start(){
- let u=JSON.parse(localStorage.getItem("vkr_user")||"null");
- if(!u)return;
- document.getElementById("login").classList.add("hidden");
- document.getElementById("app").classList.remove("hidden");
- document.getElementById("welcome").textContent=u.name+" - "+u.role;
- render();
-}
-function shiftField(){
- return `<label>Shift</label>
- <select name="Shift" required>
- <option value="Day">☀️ Day Shift</option>
- <option value="Night">🌙 Night Shift</option>
- </select>`;
-}
-const schemas={
-"Vehicle Log":["Date","Vehicle Number","Driver Name","Trips","KM","From","To"],
-"Staff Attendance":["Date","Staff Type","Number of Workers","Workers Names","Attendance"],
-"Diesel Stock In":["Date","Diesel Quantity (Litres)","Supplier"],
-"Diesel Issue":["Date","Vehicle Number","Diesel Quantity (Litres)"],
-"Unloading Chainage":["Date","Vehicle Number","Unloading Location","Chainage KM"],
-"Machine Log":["Date","Machine Number","Operator Name","Hours Worked"],
-"DPR":["Date","Site Name","Work Completed","Remarks"],
-"Expense":["Date","Site Name","Expense Category","Amount"]
-};
-function openForm(module){
- current=module;
- document.getElementById("formTitle").textContent=module;
- let html=shiftField();
- schemas[module].forEach(f=>{
-  let type=f==="Date"?"date":
-   ["Trips","KM","Number of Workers","Diesel Quantity (Litres)","Chainage KM","Hours Worked","Amount"].includes(f)?"number":"text";
-  html+=`<label>${f}</label><input name="${f}" type="${type}" ${f==="Date"?"required":""}>`;
- });
- if(module==="Staff Attendance"){
-  html+=`<label>Staff Type</label><select name="Staff Type">
-  <option>Supervisor</option><option>Labour</option>
-  <option>Drivers</option><option>Operators</option>
-  <option>Helpers</option><option>Electricians</option>
-  <option>Mechanics</option><option>Others</option></select>`;
- }
- document.getElementById("fields").innerHTML=html;
- document.getElementById("entry").classList.remove("hidden");
- document.getElementById("reports").classList.add("hidden");
- document.getElementById("entry").scrollIntoView();
-}
-function closeForm(){
- document.getElementById("entry").classList.add("hidden");
-}
-function save(e){
- e.preventDefault();
- let obj={module:current};
- new FormData(e.target).forEach((v,k)=>obj[k]=v);
- obj.createdAt=new Date().toISOString();
- let all=getData();
- all.unshift(obj);
- localStorage.setItem(KEY,JSON.stringify(all));
- e.target.reset();
- closeForm();
- render();
- alert("Entry Saved");
-}
-function render(){
- let all=getData();
- let dayTrips=0,nightTrips=0,dayStaff=0,nightStaff=0;
- all.forEach(x=>{
-  if(x.module==="Vehicle Log"){
-   if(x.Shift==="Day")dayTrips+=Number(x.Trips||0);
-   if(x.Shift==="Night")nightTrips+=Number(x.Trips||0);
-  }
-  if(x.module==="Staff Attendance" && x.Attendance!=="Absent"){
-   if(x.Shift==="Day")dayStaff+=Number(x["Number of Workers"]||0);
-   if(x.Shift==="Night")nightStaff+=Number(x["Number of Workers"]||0);
-  }
- });
- document.getElementById("total").textContent=all.length;
- document.getElementById("dayTrips").textContent=dayTrips;
- document.getElementById("nightTrips").textContent=nightTrips;
- document.getElementById("allTrips").textContent=dayTrips+nightTrips;
- document.getElementById("dayStaff").textContent=dayStaff;
- document.getElementById("nightStaff").textContent=nightStaff;
- document.getElementById("allStaff").textContent=dayStaff+nightStaff;
- document.getElementById("entries").innerHTML=all.slice(0,20).map(x=>
- `<div class="item"><b>${x.module}</b> | ${x.Date||""} | ${x.Shift||""}</div>`
- ).join("")||"No entries";
-}
-function showReports(){
- let all=getData();
- let html="";
- all.forEach(x=>{
-  html+=`<div class="item">${x.module} | ${x.Date||""} | ${x.Shift||""}</div>`;
- });
- document.getElementById("reportContent").innerHTML=html||"No records";
- document.getElementById("reports").classList.remove("hidden");
- document.getElementById("entry").classList.add("hidden");
-}
-function closeReports(){
- document.getElementById("reports").classList.add("hidden");
-}
-function exportCSV(){
- let all=getData();
- if(!all.length)return alert("No data");
- let keys=[...new Set(all.flatMap(x=>Object.keys(x)))];
- let csv=[keys.join(","),...all.map(x=>keys.map(k=>'"'+String(x[k]??"").replace(/"/g,'""')+'"').join(","))].join("\n");
- let a=document.createElement("a");
- a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
- a.download="VKR_CONSTRUCTIONS_Report.csv";
- a.click();
- URL.revokeObjectURL(a.href);
-}
-if(localStorage.getItem("vkr_user"))start();
-</script>
-</body>
-</html>
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VKR-CONSTRUCTIONS-APK
+          path: app/build/outputs/apk/debug/*.apk
