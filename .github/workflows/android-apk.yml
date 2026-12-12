@@ -33,7 +33,11 @@ jobs:
         run: |
           mkdir -p source
           unzip -q VKR_CONSTRUCTIONS_Android_Project_Shift_Updated.zip -d source
-          PROJECT_DIR=$(find source -name settings.gradle -printf '%h\n' | head -n 1)
+          PROJECT_DIR=$(find source \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Android project not found"
+            exit 1
+          fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
           echo "Project found: $PROJECT_DIR"
 
@@ -45,4 +49,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: VKR-CONSTRUCTIONS-APK
-          path: source/VKR_CONSTRUCTIONS_Android_Project/app/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
